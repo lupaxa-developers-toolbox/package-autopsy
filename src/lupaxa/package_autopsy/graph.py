@@ -8,11 +8,7 @@ from lupaxa.package_autopsy.dependencies import MarkerContext, analyse_dependenc
 from lupaxa.package_autopsy.load import Distribution
 
 
-def dependency_graph(
-    distributions: list[Distribution],
-    *,
-    context: MarkerContext | None = None,
-) -> dict[str, Any]:
+def dependency_graph(distributions: list[Distribution], *, context: MarkerContext | None = None) -> dict[str, Any]:
     nodes: dict[str, dict[str, Any]] = {}
     edges: list[dict[str, str]] = []
     known = {}

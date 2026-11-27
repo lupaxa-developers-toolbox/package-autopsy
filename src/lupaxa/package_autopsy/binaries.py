@@ -38,16 +38,7 @@ def inspect_binaries(dist: Distribution, limits: Limits) -> tuple[list[BinaryInf
             continue
         results.append(info)
         if info.format in {"ELF", "Mach-O", "PE"}:
-            findings.append(
-                Finding(
-                    "BINARY-PRESENT",
-                    "binaries",
-                    "informational",
-                    f"{member.name} is a {info.format} {info.library_type}.",
-                    path=member.name,
-                    confidence=info.confidence,
-                )
-            )
+            findings.append(Finding("BINARY-PRESENT", "binaries", "informational", f"{member.name} is a {info.format} {info.library_type}.", path=member.name, confidence=info.confidence))
     results.sort(key=lambda item: item.path)
     return results, findings
 
@@ -141,24 +132,12 @@ def _parse_macho(path: str, size: int, data: bytes, magic: int) -> BinaryInfo:
                 12: "arm",
                 0x0100000C: "arm64",
             }.get(cpu_type, f"cpu-{cpu_type}")
-        libraries = [
-            item.decode("ascii", errors="ignore")
-            for item in _extract_ascii(data[32 : min(len(data), 64_000)], prefix=b"/usr/lib/")
-        ][:16]
+        libraries = [item.decode("ascii", errors="ignore") for item in _extract_ascii(data[32 : min(len(data), 64_000)], prefix=b"/usr/lib/")][:16]
     except struct.error:
         notes.append("Mach-O header truncated")
     if path.endswith(".so") or path.endswith(".dylib") or "cpython" in path:
         kind = "python-extension" if "cpython" in path else "shared-library"
-    return BinaryInfo(
-        path=path,
-        format="Mach-O",
-        architecture=cpu,
-        size=size,
-        library_type=kind,
-        libraries=libraries,
-        notes=notes,
-        confidence="certain",
-    )
+    return BinaryInfo(path=path, format="Mach-O", architecture=cpu, size=size, library_type=kind, libraries=libraries, notes=notes, confidence="certain")
 
 
 def _parse_pe(path: str, size: int, data: bytes) -> BinaryInfo | None:
@@ -168,16 +147,7 @@ def _parse_pe(path: str, size: int, data: bytes) -> BinaryInfo | None:
     if e_lfanew + 6 > len(data) or data[e_lfanew : e_lfanew + 4] != b"PE\x00\x00":
         # DOS stub without a PE header in the scanned window.
         if path.lower().endswith((".exe", ".dll", ".pyd")):
-            return BinaryInfo(
-                path=path,
-                format="PE",
-                architecture=None,
-                size=size,
-                library_type="pe",
-                libraries=[],
-                notes=["PE header not in scanned window"],
-                confidence="heuristic",
-            )
+            return BinaryInfo(path=path, format="PE", architecture=None, size=size, library_type="pe", libraries=[], notes=["PE header not in scanned window"], confidence="heuristic")
         return None
     machine = struct.unpack_from("<H", data, e_lfanew + 4)[0]
     arch = {0x14C: "x86", 0x8664: "x86_64", 0xAA64: "arm64", 0x1C0: "arm"}.get(machine, f"machine-{machine}")
@@ -186,20 +156,8 @@ def _parse_pe(path: str, size: int, data: bytes) -> BinaryInfo | None:
         kind = "shared-library"
     if path.lower().endswith(".exe"):
         kind = "executable"
-    libraries = [
-        item.decode("ascii", errors="ignore")
-        for item in _extract_ascii(data[e_lfanew : min(len(data), e_lfanew + 32_000)], suffix=b".dll")
-    ][:16]
-    return BinaryInfo(
-        path=path,
-        format="PE",
-        architecture=arch,
-        size=size,
-        library_type=kind,
-        libraries=libraries,
-        notes=[],
-        confidence="certain",
-    )
+    libraries = [item.decode("ascii", errors="ignore") for item in _extract_ascii(data[e_lfanew : min(len(data), e_lfanew + 32_000)], suffix=b".dll")][:16]
+    return BinaryInfo(path=path, format="PE", architecture=arch, size=size, library_type=kind, libraries=libraries, notes=[], confidence="certain")
 
 
 def _extract_ascii(data: bytes, *, prefix: bytes | None = None, suffix: bytes | None = None) -> list[bytes]:

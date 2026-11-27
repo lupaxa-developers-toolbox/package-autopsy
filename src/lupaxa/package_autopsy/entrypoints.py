@@ -28,16 +28,7 @@ def parse_entry_points(dist: Distribution) -> tuple[list[EntryPoint], list[Findi
     try:
         parser.read_string(text)
     except configparser.Error as exc:
-        findings.append(
-            Finding(
-                "ENTRYPOINT-PARSE-ERROR",
-                "entry_points",
-                "error",
-                f"entry_points.txt could not be parsed: {exc}",
-                path=source,
-                standard="entry_points.txt",
-            )
-        )
+        findings.append(Finding("ENTRYPOINT-PARSE-ERROR", "entry_points", "error", f"entry_points.txt could not be parsed: {exc}", path=source, standard="entry_points.txt"))
         return points, findings
     seen: set[tuple[str, str]] = set()
     for group in parser.sections():
@@ -55,40 +46,14 @@ def parse_entry_points(dist: Distribution) -> tuple[list[EntryPoint], list[Findi
                 if extra_text:
                     extras = tuple(part.strip() for part in extra_text.strip("[]").split(",") if part.strip())
             else:
-                findings.append(
-                    Finding(
-                        "ENTRYPOINT-SYNTAX",
-                        "entry_points",
-                        "error",
-                        f"Invalid entry point {name} = {raw!r}.",
-                        path=source,
-                        field=f"{group}:{name}",
-                    )
-                )
+                findings.append(Finding("ENTRYPOINT-SYNTAX", "entry_points", "error", f"Invalid entry point {name} = {raw!r}.", path=source, field=f"{group}:{name}"))
             key = (group, name)
             if key in seen:
-                findings.append(
-                    Finding(
-                        "ENTRYPOINT-DUPLICATE",
-                        "entry_points",
-                        "error",
-                        f"Duplicate entry point {group}:{name}.",
-                        path=source,
-                    )
-                )
+                findings.append(Finding("ENTRYPOINT-DUPLICATE", "entry_points", "error", f"Duplicate entry point {group}:{name}.", path=source))
             seen.add(key)
             points.append(
                 EntryPoint(
-                    name=name,
-                    group=group,
-                    module=module,
-                    object=obj,
-                    extras=extras,
-                    raw=raw,
-                    valid_syntax=valid,
-                    module_present=None,
-                    object_status="not-checked",
-                    source=source or "entry_points.txt",
+                    name=name, group=group, module=module, object=obj, extras=extras, raw=raw, valid_syntax=valid, module_present=None, object_status="not-checked", source=source or "entry_points.txt"
                 )
             )
     points.extend(_pyproject_scripts(dist, findings))
@@ -125,15 +90,7 @@ def _pyproject_scripts(dist: Distribution, findings: list[Finding]) -> list[Entr
             continue
         for name, value in table.items():
             if not isinstance(value, str):
-                findings.append(
-                    Finding(
-                        "ENTRYPOINT-SYNTAX",
-                        "entry_points",
-                        "error",
-                        f"pyproject {key}.{name} is not a string.",
-                        path="pyproject.toml",
-                    )
-                )
+                findings.append(Finding("ENTRYPOINT-SYNTAX", "entry_points", "error", f"pyproject {key}.{name} is not a string.", path="pyproject.toml"))
                 continue
             match = _EP_RE.match(value.strip())
             points.append(
@@ -176,11 +133,7 @@ def _pyproject_scripts(dist: Distribution, findings: list[Finding]) -> list[Entr
     return points
 
 
-def validate_entry_points(
-    dist: Distribution,
-    points: list[EntryPoint],
-    modules: list[DiscoveredModule],
-) -> list[Finding]:
+def validate_entry_points(dist: Distribution, points: list[EntryPoint], modules: list[DiscoveredModule]) -> list[Finding]:
     findings: list[Finding] = []
     import_names = {item.import_path for item in modules}
     path_by_import = {item.import_path: item.archive_path for item in modules}
@@ -213,15 +166,7 @@ def validate_entry_points(
             continue
         if not archive_path.endswith((".py", ".pyw")):
             point.object_status = "incomplete"
-            findings.append(
-                Finding(
-                    "ENTRYPOINT-OBJECT-INCOMPLETE",
-                    "entry_points",
-                    "informational",
-                    f"Target object {point.object} cannot be verified in {archive_path}.",
-                    confidence="incomplete",
-                )
-            )
+            findings.append(Finding("ENTRYPOINT-OBJECT-INCOMPLETE", "entry_points", "informational", f"Target object {point.object} cannot be verified in {archive_path}.", confidence="incomplete"))
             continue
         try:
             source = dist.read(archive_path).decode("utf-8")

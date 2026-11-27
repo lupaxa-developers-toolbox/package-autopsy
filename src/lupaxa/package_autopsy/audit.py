@@ -44,20 +44,12 @@ FILENAME_RULES: list[tuple[str, str, str]] = [
 ]
 
 CONTENT_RULES: list[tuple[re.Pattern[str], str, str]] = [
-    (
-        re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-        "AUDIT-PRIVATE-KEY-CONTENT",
-        "PEM private key material",
-    ),
+    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), "AUDIT-PRIVATE-KEY-CONTENT", "PEM private key material"),
     (re.compile(r"AKIA[0-9A-Z]{16}"), "AUDIT-AWS-KEY", "AWS access key id"),
     (re.compile(r"ghp_[A-Za-z0-9]{20,}"), "AUDIT-GITHUB-TOKEN", "GitHub token"),
     (re.compile(r"github_pat_[A-Za-z0-9_]{20,}"), "AUDIT-GITHUB-TOKEN", "GitHub token"),
     (re.compile(r"(?i)postgres(?:ql)?://[^\s]+"), "AUDIT-DB-URL", "Database connection string"),
-    (
-        re.compile(r"(?i)(mysql|mongodb|redis)://[^\s]+"),
-        "AUDIT-DB-URL",
-        "Database connection string",
-    ),
+    (re.compile(r"(?i)(mysql|mongodb|redis)://[^\s]+"), "AUDIT-DB-URL", "Database connection string"),
     (re.compile(r"(?i)password\s*[:=]\s*\S+"), "AUDIT-PASSWORD", "Embedded password"),
     (re.compile(r"(?i)api[_-]?key\s*[:=]\s*\S+"), "AUDIT-API-TOKEN", "API token"),
 ]
@@ -65,12 +57,7 @@ CONTENT_RULES: list[tuple[re.Pattern[str], str, str]] = [
 LARGE_FILE = 5 * 1024 * 1024
 
 
-def audit_distribution(
-    dist: Distribution,
-    settings: Settings,
-    *,
-    strict: bool = False,
-) -> tuple[dict[str, Any], list[Finding]]:
+def audit_distribution(dist: Distribution, settings: Settings, *, strict: bool = False) -> tuple[dict[str, Any], list[Finding]]:
     findings: list[Finding] = []
     deny = list(settings.audit.get("deny", []))
     ignore = list(settings.audit.get("ignore", []))
@@ -82,55 +69,16 @@ def audit_distribution(
             continue
         for pattern, identifier, label in FILENAME_RULES:
             if fnmatch.fnmatch(member.name, pattern) or fnmatch.fnmatch(PurePosixPath(member.name).name, pattern):
-                findings.append(
-                    _file_finding(
-                        identifier,
-                        member.name,
-                        f"Potential {label.lower()} bundled in the distribution.",
-                    )
-                )
+                findings.append(_file_finding(identifier, member.name, f"Potential {label.lower()} bundled in the distribution."))
         for pattern in deny:
             if fnmatch.fnmatch(member.name, pattern):
-                findings.append(
-                    _file_finding(
-                        "AUDIT-DENIED-PATTERN",
-                        member.name,
-                        f"File matches denied pattern {pattern}.",
-                    )
-                )
+                findings.append(_file_finding("AUDIT-DENIED-PATTERN", member.name, f"File matches denied pattern {pattern}."))
         if member.size >= LARGE_FILE:
-            findings.append(
-                Finding(
-                    "AUDIT-LARGE-FILE",
-                    "hygiene",
-                    "warning",
-                    f"{member.name} is unusually large ({member.size} bytes).",
-                    path=member.name,
-                    confidence="heuristic",
-                )
-            )
+            findings.append(Finding("AUDIT-LARGE-FILE", "hygiene", "warning", f"{member.name} is unusually large ({member.size} bytes).", path=member.name, confidence="heuristic"))
         if dist.format == "wheel" and _looks_like_test(member.name):
-            findings.append(
-                Finding(
-                    "AUDIT-TESTS-IN-WHEEL",
-                    "hygiene",
-                    "warning",
-                    f"Test path {member.name} is included in a wheel.",
-                    path=member.name,
-                    confidence="heuristic",
-                )
-            )
+            findings.append(Finding("AUDIT-TESTS-IN-WHEEL", "hygiene", "warning", f"Test path {member.name} is included in a wheel.", path=member.name, confidence="heuristic"))
         if member.mode and member.mode & 0o111 and member.name.endswith((".py", ".txt", ".md")):
-            findings.append(
-                Finding(
-                    "AUDIT-EXEC-BIT",
-                    "hygiene",
-                    "informational",
-                    f"{member.name} has executable permission bits.",
-                    path=member.name,
-                    confidence="heuristic",
-                )
-            )
+            findings.append(Finding("AUDIT-EXEC-BIT", "hygiene", "informational", f"{member.name} has executable permission bits.", path=member.name, confidence="heuristic"))
         try:
             data = dist.archive.read_capped(member.name, settings.limits.max_scan_size)
         except Exception:
@@ -155,30 +103,11 @@ def audit_distribution(
                         )
                     )
         else:
-            if member.name.endswith((".exe", ".bin")) or (
-                member.mode and member.mode & 0o111 and not member.name.endswith((".so", ".pyd", ".dll", ".dylib"))
-            ):
-                findings.append(
-                    Finding(
-                        "AUDIT-UNEXPECTED-EXECUTABLE",
-                        "hygiene",
-                        "warning",
-                        f"Unexpected executable {member.name}.",
-                        path=member.name,
-                        confidence="heuristic",
-                    )
-                )
+            if member.name.endswith((".exe", ".bin")) or (member.mode and member.mode & 0o111 and not member.name.endswith((".so", ".pyd", ".dll", ".dylib"))):
+                findings.append(Finding("AUDIT-UNEXPECTED-EXECUTABLE", "hygiene", "warning", f"Unexpected executable {member.name}.", path=member.name, confidence="heuristic"))
     for _digest, names in hashes.items():
         if len(names) > 1:
-            findings.append(
-                Finding(
-                    "AUDIT-DUPLICATE-CONTENT",
-                    "hygiene",
-                    "informational",
-                    "Duplicate packaged file contents: " + ", ".join(names),
-                    confidence="certain",
-                )
-            )
+            findings.append(Finding("AUDIT-DUPLICATE-CONTENT", "hygiene", "informational", "Duplicate packaged file contents: " + ", ".join(names), confidence="certain"))
     findings = [item for item in findings if not _suppressed(item, settings)]
     if strict:
         findings = [
@@ -204,15 +133,7 @@ def audit_distribution(
 
 
 def _file_finding(identifier: str, path: str, explanation: str) -> Finding:
-    return Finding(
-        identifier,
-        "audit",
-        "warning",
-        explanation,
-        path=path,
-        confidence="heuristic",
-        suggestion="Ignore or suppress this rule if the file is intentional.",
-    )
+    return Finding(identifier, "audit", "warning", explanation, path=path, confidence="heuristic", suggestion="Ignore or suppress this rule if the file is intentional.")
 
 
 def _looks_like_test(name: str) -> bool:

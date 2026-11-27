@@ -15,12 +15,7 @@ _PY_CLASSIFIER = re.compile(r"^Programming Language :: Python :: (\d+(?:\.\d+)?)
 
 
 def analyse_compatibility(
-    dist: Distribution,
-    *,
-    python_version: str | None = None,
-    platform: str | None = None,
-    implementation: str | None = None,
-    abi: str | None = None,
+    dist: Distribution, *, python_version: str | None = None, platform: str | None = None, implementation: str | None = None, abi: str | None = None
 ) -> tuple[dict[str, Any], list[Finding]]:
     findings: list[Finding] = []
     requires = dist.metadata.requires_python if dist.metadata else None
@@ -79,9 +74,7 @@ def analyse_compatibility(
             "abi": abi,
             "status": status,
             "reasons": reasons,
-            "note": (
-                "Tag and metadata compatibility does not guarantee that the package will function correctly at runtime."
-            ),
+            "note": ("Tag and metadata compatibility does not guarantee that the package will function correctly at runtime."),
         },
     }
     return payload, findings
@@ -96,9 +89,7 @@ def _python_tag_matches(tags: list[str], python_version: str, implementation: st
         candidates.update({f"cp{major}", f"cp{compact[:2] if len(compact) >= 2 else compact}", f"cp{compact}"})
     if impl in {"pypy", "pp"}:
         candidates.update({f"pp{major}", f"pp{compact}"})
-    return any(tag.lower() in candidates or tag.lower().startswith(tuple(candidates)) for tag in tags) or any(
-        tag.lower() in {"py3", "py2.py3"} for tag in tags
-    )
+    return any(tag.lower() in candidates or tag.lower().startswith(tuple(candidates)) for tag in tags) or any(tag.lower() in {"py3", "py2.py3"} for tag in tags)
 
 
 def _platform_matches(tags: list[str], platform: str) -> bool:
@@ -116,11 +107,7 @@ def _platform_matches(tags: list[str], platform: str) -> bool:
     return any(any(tag.lower().startswith(prefix) for prefix in prefixes) for tag in tags)
 
 
-def _classifier_consistency(
-    requires: str | None,
-    classifier_versions: list[str],
-    python_tags: list[str],
-) -> list[Finding]:
+def _classifier_consistency(requires: str | None, classifier_versions: list[str], python_tags: list[str]) -> list[Finding]:
     findings: list[Finding] = []
     if requires and classifier_versions:
         try:
@@ -145,13 +132,5 @@ def _classifier_consistency(
         except InvalidSpecifier:
             return findings
     if python_tags and "py2" in {tag.lower() for tag in python_tags} and requires and "3" in requires:
-        findings.append(
-            Finding(
-                "COMPAT-TAG-REQUIRES",
-                "compatibility",
-                "warning",
-                "Wheel Python tags include py2 while Requires-Python appears to target Python 3.",
-                confidence="heuristic",
-            )
-        )
+        findings.append(Finding("COMPAT-TAG-REQUIRES", "compatibility", "warning", "Wheel Python tags include py2 while Requires-Python appears to target Python 3.", confidence="heuristic"))
     return findings

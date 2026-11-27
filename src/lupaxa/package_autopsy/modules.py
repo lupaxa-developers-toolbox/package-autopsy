@@ -76,12 +76,7 @@ def discover_modules(dist: Distribution, entry_points: list[EntryPoint] | None =
             continue
         if dist.format == "sdist":
             lowered = relative.lower()
-            if (
-                lowered.startswith("tests/")
-                or lowered.startswith("test/")
-                or lowered.startswith("docs/")
-                or lowered.startswith("doc/")
-            ):
+            if lowered.startswith("tests/") or lowered.startswith("test/") or lowered.startswith("docs/") or lowered.startswith("doc/"):
                 # Still discoverable, but tagged via kind below.
                 pass
         relative_files.append((member.name, relative, member.size))
@@ -127,15 +122,7 @@ def discover_modules(dist: Distribution, entry_points: list[EntryPoint] | None =
         package_name: str | None = import_path.rpartition(".")[0] or None
         if kind == "package" and import_path in namespace_dirs:
             kind = "namespace"
-        module = DiscoveredModule(
-            import_path=import_path,
-            archive_path=archive_path,
-            kind=kind,
-            size=size,
-            package=package_name,
-            cli_target=import_path in cli_modules,
-            native=native,
-        )
+        module = DiscoveredModule(import_path=import_path, archive_path=archive_path, kind=kind, size=size, package=package_name, cli_target=import_path in cli_modules, native=native)
         found[import_path] = module
 
     for directory in sorted(namespace_dirs):

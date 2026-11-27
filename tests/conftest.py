@@ -76,23 +76,10 @@ def build_wheel(
     return target
 
 
-def build_sdist(
-    directory: Path,
-    *,
-    name: str = "lupaxa_demo",
-    version: str = "1.2.0",
-    extra_files: dict[str, bytes] | None = None,
-    dynamic: bool = False,
-) -> Path:
+def build_sdist(directory: Path, *, name: str = "lupaxa_demo", version: str = "1.2.0", extra_files: dict[str, bytes] | None = None, dynamic: bool = False) -> Path:
     root = f"{name}-{version}"
     pkg_info = (
-        "Metadata-Version: 2.3\n"
-        f"Name: {name.replace('_', '-')}\n"
-        f"Version: {version}\n"
-        "Summary: Demo distribution\n"
-        "Requires-Python: >=3.11\n"
-        "License-Expression: MIT\n"
-        "Requires-Dist: platformdirs >=4.0\n"
+        f"Metadata-Version: 2.3\nName: {name.replace('_', '-')}\nVersion: {version}\nSummary: Demo distribution\nRequires-Python: >=3.11\nLicense-Expression: MIT\nRequires-Dist: platformdirs >=4.0\n"
     ).encode()
     pyproject = (
         "[build-system]\n"
@@ -100,9 +87,7 @@ def build_sdist(
         'build-backend = "hatchling.build"\n'
         "\n"
         "[project]\n"
-        f'name = "{name.replace("_", "-")}"\n'
-        + ('dynamic = ["version"]\n' if dynamic else f'version = "{version}"\n')
-        + 'description = "Demo"\n'
+        f'name = "{name.replace("_", "-")}"\n' + ('dynamic = ["version"]\n' if dynamic else f'version = "{version}"\n') + 'description = "Demo"\n'
         'requires-python = ">=3.11"\n'
         'license = "MIT"\n'
     ).encode("utf-8")
@@ -138,13 +123,7 @@ def sdist_path(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def limits() -> Limits:
-    return Limits(
-        max_archive_size=10 * 1024 * 1024,
-        max_members=1000,
-        max_decompressed=20 * 1024 * 1024,
-        max_member_size=5 * 1024 * 1024,
-        max_scan_size=1 * 1024 * 1024,
-    )
+    return Limits(max_archive_size=10 * 1024 * 1024, max_members=1000, max_decompressed=20 * 1024 * 1024, max_member_size=5 * 1024 * 1024, max_scan_size=1 * 1024 * 1024)
 
 
 @pytest.fixture

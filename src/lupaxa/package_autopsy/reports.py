@@ -154,9 +154,7 @@ def render_html(report: dict[str, Any]) -> str:
         ident = html_escape(str(item.get("id") or ""))
         path = html_escape(str(item.get("path") or item.get("field") or ""))
         explanation = html_escape(str(item.get("explanation") or ""))
-        rows.append(
-            f"<tr class='{severity}'><td>{severity}</td><td>{ident}</td><td>{path}</td><td>{explanation}</td></tr>"
-        )
+        rows.append(f"<tr class='{severity}'><td>{severity}</td><td>{ident}</td><td>{path}</td><td>{explanation}</td></tr>")
     table = "\n".join(rows) or "<tr><td colspan='4'>No findings.</td></tr>"
     name = html_escape(str(dist.get("name") or ""))
     version = html_escape(str(dist.get("version") or ""))

@@ -9,9 +9,7 @@ from typing import Any
 from lupaxa.package_autopsy.load import Distribution
 from lupaxa.package_autopsy.models import Finding
 
-_SPDX_TOKEN = re.compile(
-    r"^([A-Za-z0-9]+[A-Za-z0-9.\-]*\+?|LicenseRef-[A-Za-z0-9.\-]+|DocumentRef-[A-Za-z0-9.\-]+:LicenseRef-[A-Za-z0-9.\-]+)$"
-)
+_SPDX_TOKEN = re.compile(r"^([A-Za-z0-9]+[A-Za-z0-9.\-]*\+?|LicenseRef-[A-Za-z0-9.\-]+|DocumentRef-[A-Za-z0-9.\-]+:LicenseRef-[A-Za-z0-9.\-]+)$")
 _LICENCE_NAMES = ("license", "licence", "copying", "notice", "authors", "licences")
 
 
@@ -28,60 +26,20 @@ def analyse_licences(dist: Distribution) -> tuple[dict[str, Any], list[Finding]]
         if not ok:
             findings.append(
                 Finding(
-                    "LICENCE-SPDX-INVALID",
-                    "licence",
-                    "warning",
-                    f"License-Expression is not a valid SPDX expression: {reason}",
-                    field="License-Expression",
-                    standard="PEP 639",
-                    confidence="heuristic",
+                    "LICENCE-SPDX-INVALID", "licence", "warning", f"License-Expression is not a valid SPDX expression: {reason}", field="License-Expression", standard="PEP 639", confidence="heuristic"
                 )
             )
     missing = [item for item in declared_files if not _file_exists(dist, item)]
     for item in missing:
-        findings.append(
-            Finding(
-                "LICENCE-FILE-MISSING",
-                "licence",
-                "warning",
-                f"Declared licence file {item} is not in the distribution.",
-                path=item,
-                field="License-File",
-                standard="PEP 639",
-            )
-        )
+        findings.append(Finding("LICENCE-FILE-MISSING", "licence", "warning", f"Declared licence file {item} is not in the distribution.", path=item, field="License-File", standard="PEP 639"))
     if expression and legacy and legacy.strip() not in {expression.strip(), ""}:
         findings.append(
-            Finding(
-                "LICENCE-METADATA-CONFLICT",
-                "licence",
-                "warning",
-                "License and License-Expression both present and differ.",
-                field="License",
-                standard="PEP 639",
-                confidence="heuristic",
-            )
+            Finding("LICENCE-METADATA-CONFLICT", "licence", "warning", "License and License-Expression both present and differ.", field="License", standard="PEP 639", confidence="heuristic")
         )
     if len(bundled) > 1:
-        findings.append(
-            Finding(
-                "LICENCE-MULTIPLE-FILES",
-                "licence",
-                "informational",
-                "Multiple licence-like files are bundled.",
-                confidence="heuristic",
-            )
-        )
+        findings.append(Finding("LICENCE-MULTIPLE-FILES", "licence", "informational", "Multiple licence-like files are bundled.", confidence="heuristic"))
     if not expression and not legacy and not classifiers and not bundled:
-        findings.append(
-            Finding(
-                "LICENCE-MISSING",
-                "licence",
-                "warning",
-                "No licence metadata or licence-like files were found.",
-                confidence="heuristic",
-            )
-        )
+        findings.append(Finding("LICENCE-MISSING", "licence", "warning", "No licence metadata or licence-like files were found.", confidence="heuristic"))
     payload = {
         "license_expression": expression,
         "legacy_license": legacy,

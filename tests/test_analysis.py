@@ -29,10 +29,7 @@ def test_entry_points(loaded_wheel) -> None:
 
 
 def test_missing_entry_point_module(tmp_path: Path, limits: Limits) -> None:
-    path = build_wheel(
-        tmp_path,
-        files={},
-    )
+    path = build_wheel(tmp_path, files={})
     # Default wheel already has lupaxa.demo.cli. Build one with a bad target via extra entry file.
     dist = load_distribution(path, limits)
     try:
@@ -46,11 +43,7 @@ def test_missing_entry_point_module(tmp_path: Path, limits: Limits) -> None:
 
 
 def test_environment_markers(loaded_wheel) -> None:
-    deps, _ = analyse_dependencies(
-        loaded_wheel,
-        extras="all",
-        context=MarkerContext(python_version="3.12", platform="linux"),
-    )
+    deps, _ = analyse_dependencies(loaded_wheel, extras="all", context=MarkerContext(python_version="3.12", platform="linux"))
     names = {item.normalised for item in deps}
     assert "platformdirs" in names
     assert "rich" in names
@@ -66,10 +59,7 @@ def test_spdx_and_redaction() -> None:
 
 
 def test_audit_detects_env_and_redacts(tmp_path: Path, limits: Limits) -> None:
-    path = build_wheel(
-        tmp_path,
-        files={".env": b"AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG\npassword=supersecret\n"},
-    )
+    path = build_wheel(tmp_path, files={".env": b"AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG\npassword=supersecret\n"})
     dist = load_distribution(path, limits)
     try:
         payload, findings = audit_distribution(dist, Settings())
@@ -86,12 +76,7 @@ def test_audit_detects_env_and_redacts(tmp_path: Path, limits: Limits) -> None:
 
 def test_compare_and_consistency(tmp_path: Path, limits: Limits) -> None:
     left = build_wheel(tmp_path, version="1.2.0")
-    right = build_wheel(
-        tmp_path,
-        version="1.3.0",
-        files={"lupaxa/demo/cache.py": b"CACHE = 1\n"},
-        metadata_extra="Requires-Dist: httpx>=0.27\n",
-    )
+    right = build_wheel(tmp_path, version="1.3.0", files={"lupaxa/demo/cache.py": b"CACHE = 1\n"}, metadata_extra="Requires-Dist: httpx>=0.27\n")
     sdist = build_sdist(tmp_path)
     a = load_distribution(left, limits)
     b = load_distribution(right, limits)

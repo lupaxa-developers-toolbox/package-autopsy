@@ -8,11 +8,7 @@ from lupaxa.package_autopsy.binaries import inspect_binaries
 from lupaxa.package_autopsy.config import Limits, Settings
 from lupaxa.package_autopsy.contents import annotate, size_report
 from lupaxa.package_autopsy.dependencies import MarkerContext, analyse_dependencies
-from lupaxa.package_autopsy.entrypoints import (
-    bundled_scripts,
-    parse_entry_points,
-    validate_entry_points,
-)
+from lupaxa.package_autopsy.entrypoints import bundled_scripts, parse_entry_points, validate_entry_points
 from lupaxa.package_autopsy.licences import analyse_licences
 from lupaxa.package_autopsy.load import Distribution
 from lupaxa.package_autopsy.models import Finding
@@ -20,12 +16,7 @@ from lupaxa.package_autopsy.modules import discover_modules
 from lupaxa.package_autopsy.validate import validate_distribution
 
 
-def inspect_payload(
-    dist: Distribution,
-    settings: Settings,
-    *,
-    context: MarkerContext | None = None,
-) -> tuple[dict[str, Any], list[Finding]]:
+def inspect_payload(dist: Distribution, settings: Settings, *, context: MarkerContext | None = None) -> tuple[dict[str, Any], list[Finding]]:
     findings: list[Finding] = list(dist.findings)
     annotate(dist)
     points, extra = parse_entry_points(dist)
@@ -63,17 +54,9 @@ def inspect_payload(
             "abi": dist.wheel_name.abi_tags if dist.wheel_name else [],
             "platform": dist.wheel_name.platform_tags if dist.wheel_name else [],
         },
-        "dependencies": [
-            item.raw if hasattr(item, "raw") else f"{item.name} {item.specifier}".strip()
-            for item in deps
-            if item.kind in {"runtime", "environment"}
-        ],
+        "dependencies": [item.raw if hasattr(item, "raw") else f"{item.name} {item.specifier}".strip() for item in deps if item.kind in {"runtime", "environment"}],
         "optional_dependency_groups": list(meta.provides_extra) if meta else [],
-        "entry_points": [
-            f"{item.name} -> {item.module}" + (f":{item.object}" if item.object else "")
-            for item in points
-            if item.group in {"console_scripts", "gui_scripts"}
-        ],
+        "entry_points": [f"{item.name} -> {item.module}" + (f":{item.object}" if item.object else "") for item in points if item.group in {"console_scripts", "gui_scripts"}],
         "modules": [item.import_path for item in modules],
         "native_extensions": bool(binaries),
         "licence": licences,

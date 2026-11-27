@@ -12,11 +12,7 @@ from typing import Any
 
 from packaging.requirements import InvalidRequirement, Requirement
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
-from packaging.utils import (
-    canonicalize_name,
-    parse_sdist_filename,
-    parse_wheel_filename,
-)
+from packaging.utils import canonicalize_name, parse_sdist_filename, parse_wheel_filename
 from packaging.version import InvalidVersion, Version
 
 from lupaxa.package_autopsy.archive import SafeArchive
@@ -62,33 +58,14 @@ def parse_core_metadata(data: bytes, *, source: str) -> tuple[CoreMetadata, list
     try:
         message = BytesParser(policy=EmailPolicy(utf8=True)).parsebytes(data)
     except Exception as exc:  # noqa: BLE001
-        findings.append(
-            Finding(
-                "METADATA-PARSE-ERROR",
-                "metadata",
-                "error",
-                f"Metadata could not be parsed as Core Metadata: {exc}",
-                path=source,
-                standard="PyPA Core Metadata",
-            )
-        )
+        findings.append(Finding("METADATA-PARSE-ERROR", "metadata", "error", f"Metadata could not be parsed as Core Metadata: {exc}", path=source, standard="PyPA Core Metadata"))
         return CoreMetadata(source=source), findings
     raw: dict[str, list[str]] = {}
     for key, value in message.items():
         lowered = key.lower()
         raw.setdefault(lowered, []).append(str(value))
         if lowered in SINGLETON_FIELDS and len(raw[lowered]) > 1:
-            findings.append(
-                Finding(
-                    "METADATA-DUPLICATE-FIELD",
-                    "metadata",
-                    "error",
-                    f"Singleton field {key} appears more than once.",
-                    field=key,
-                    path=source,
-                    standard="PyPA Core Metadata",
-                )
-            )
+            findings.append(Finding("METADATA-DUPLICATE-FIELD", "metadata", "error", f"Singleton field {key} appears more than once.", field=key, path=source, standard="PyPA Core Metadata"))
     body = message.get_payload()
     description = body if isinstance(body, str) and body.strip() else _first(raw, "description")
     keywords_raw = _first(raw, "keywords")
@@ -135,16 +112,7 @@ def parse_wheel_name(filename: str) -> tuple[WheelFilename | None, list[Finding]
     try:
         name, version, build, tags = parse_wheel_filename(filename)
     except Exception as exc:  # noqa: BLE001
-        findings.append(
-            Finding(
-                "WHEEL-FILENAME-INVALID",
-                "wheel",
-                "error",
-                f"Wheel filename is not valid: {exc}",
-                path=filename,
-                standard="PEP 427",
-            )
-        )
+        findings.append(Finding("WHEEL-FILENAME-INVALID", "wheel", "error", f"Wheel filename is not valid: {exc}", path=filename, standard="PEP 427"))
         return None, findings
     python_tags = sorted({tag.interpreter for tag in tags})
     abi_tags = sorted({tag.abi for tag in tags})
@@ -152,26 +120,10 @@ def parse_wheel_name(filename: str) -> tuple[WheelFilename | None, list[Finding]
     build_tag = None
     if build is not None:
         build_tag = "".join(str(part) for part in build) if not isinstance(build, str) else build
-    parsed = WheelFilename(
-        distribution=str(name),
-        version=str(version),
-        build=build_tag,
-        python_tags=python_tags,
-        abi_tags=abi_tags,
-        platform_tags=platform_tags,
-        raw=filename,
-    )
+    parsed = WheelFilename(distribution=str(name), version=str(version), build=build_tag, python_tags=python_tags, abi_tags=abi_tags, platform_tags=platform_tags, raw=filename)
     if not _WHEEL_NAME_RE.match(filename):
         findings.append(
-            Finding(
-                "WHEEL-FILENAME-UNUSUAL",
-                "wheel",
-                "warning",
-                "Wheel filename parsed but does not match the usual tag pattern.",
-                path=filename,
-                standard="PEP 427",
-                confidence="heuristic",
-            )
+            Finding("WHEEL-FILENAME-UNUSUAL", "wheel", "warning", "Wheel filename parsed but does not match the usual tag pattern.", path=filename, standard="PEP 427", confidence="heuristic")
         )
     return parsed, findings
 
@@ -199,98 +151,35 @@ def parse_sdist_name(filename: str) -> tuple[tuple[str, str] | None, list[Findin
 def validate_identity(meta: CoreMetadata) -> list[Finding]:
     findings: list[Finding] = []
     if not meta.name:
-        findings.append(
-            Finding(
-                "METADATA-NAME-MISSING",
-                "metadata",
-                "error",
-                "Distribution name is missing.",
-                field="Name",
-                standard="PyPA Core Metadata",
-                suggestion="Set a valid Name field.",
-            )
-        )
+        findings.append(Finding("METADATA-NAME-MISSING", "metadata", "error", "Distribution name is missing.", field="Name", standard="PyPA Core Metadata", suggestion="Set a valid Name field."))
     else:
         try:
             canonicalize_name(meta.name)
         except Exception as exc:  # noqa: BLE001
-            findings.append(
-                Finding(
-                    "METADATA-NAME-INVALID",
-                    "metadata",
-                    "error",
-                    f"Distribution name is invalid: {exc}",
-                    field="Name",
-                    standard="PEP 503",
-                )
-            )
+            findings.append(Finding("METADATA-NAME-INVALID", "metadata", "error", f"Distribution name is invalid: {exc}", field="Name", standard="PEP 503"))
     if not meta.version:
-        findings.append(
-            Finding(
-                "METADATA-VERSION-MISSING",
-                "metadata",
-                "error",
-                "Distribution version is missing.",
-                field="Version",
-                standard="PEP 440",
-            )
-        )
+        findings.append(Finding("METADATA-VERSION-MISSING", "metadata", "error", "Distribution version is missing.", field="Version", standard="PEP 440"))
     else:
         try:
             Version(meta.version)
         except InvalidVersion as exc:
-            findings.append(
-                Finding(
-                    "METADATA-VERSION-INVALID",
-                    "metadata",
-                    "error",
-                    f"Version is not a PEP 440 identifier: {exc}",
-                    field="Version",
-                    standard="PEP 440",
-                )
-            )
+            findings.append(Finding("METADATA-VERSION-INVALID", "metadata", "error", f"Version is not a PEP 440 identifier: {exc}", field="Version", standard="PEP 440"))
     if meta.requires_python:
         try:
             SpecifierSet(meta.requires_python)
         except InvalidSpecifier as exc:
-            findings.append(
-                Finding(
-                    "METADATA-REQUIRES-PYTHON-INVALID",
-                    "metadata",
-                    "error",
-                    f"Requires-Python is not a valid specifier: {exc}",
-                    field="Requires-Python",
-                    standard="PEP 345",
-                )
-            )
+            findings.append(Finding("METADATA-REQUIRES-PYTHON-INVALID", "metadata", "error", f"Requires-Python is not a valid specifier: {exc}", field="Requires-Python", standard="PEP 345"))
     for extra in meta.provides_extra:
         try:
             canonicalize_name(extra)
         except Exception as exc:  # noqa: BLE001
-            findings.append(
-                Finding(
-                    "METADATA-EXTRA-INVALID",
-                    "metadata",
-                    "error",
-                    f"Provides-Extra is invalid: {exc}",
-                    field="Provides-Extra",
-                    standard="PEP 685",
-                )
-            )
+            findings.append(Finding("METADATA-EXTRA-INVALID", "metadata", "error", f"Provides-Extra is invalid: {exc}", field="Provides-Extra", standard="PEP 685"))
     if meta.metadata_version:
         try:
             major = int(meta.metadata_version.split(".", 1)[0])
         except ValueError:
             major = 0
-            findings.append(
-                Finding(
-                    "METADATA-VERSION-FIELD-INVALID",
-                    "metadata",
-                    "error",
-                    f"Metadata-Version {meta.metadata_version!r} is not numeric.",
-                    field="Metadata-Version",
-                )
-            )
+            findings.append(Finding("METADATA-VERSION-FIELD-INVALID", "metadata", "error", f"Metadata-Version {meta.metadata_version!r} is not numeric.", field="Metadata-Version"))
         if major > 2:
             findings.append(
                 Finding(
@@ -312,30 +201,13 @@ def parse_requirements(values: list[str]) -> tuple[list[Requirement], list[Findi
         try:
             parsed.append(Requirement(raw))
         except InvalidRequirement as exc:
-            findings.append(
-                Finding(
-                    "DEPENDENCY-INVALID",
-                    "dependencies",
-                    "error",
-                    f"Invalid PEP 508 requirement {raw!r}: {exc}",
-                    field="Requires-Dist",
-                    standard="PEP 508",
-                )
-            )
+            findings.append(Finding("DEPENDENCY-INVALID", "dependencies", "error", f"Invalid PEP 508 requirement {raw!r}: {exc}", field="Requires-Dist", standard="PEP 508"))
     return parsed, findings
 
 
 def find_dist_info(archive: SafeArchive) -> str | None:
-    dirs = {
-        PurePosixPath(member.name).parts[0]
-        for member in archive.members
-        if member.name.endswith(".dist-info")
-        or "/.dist-info/" in f"/{member.name}/"
-        or member.name.endswith(".dist-info/")
-    }
-    names = sorted(
-        {member.name.split("/")[0] for member in archive.members if ".dist-info" in PurePosixPath(member.name).parts[0]}
-    )
+    dirs = {PurePosixPath(member.name).parts[0] for member in archive.members if member.name.endswith(".dist-info") or "/.dist-info/" in f"/{member.name}/" or member.name.endswith(".dist-info/")}
+    names = sorted({member.name.split("/")[0] for member in archive.members if ".dist-info" in PurePosixPath(member.name).parts[0]})
     if names:
         return names[0]
     if dirs:
@@ -396,16 +268,7 @@ def parse_pyproject(data: bytes) -> tuple[dict[str, Any], list[Finding]]:
     try:
         parsed = tomllib.loads(data.decode("utf-8"))
     except (UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
-        findings.append(
-            Finding(
-                "PYPROJECT-INVALID",
-                "sdist",
-                "error",
-                f"pyproject.toml is not valid TOML: {exc}",
-                path="pyproject.toml",
-                standard="PEP 518",
-            )
-        )
+        findings.append(Finding("PYPROJECT-INVALID", "sdist", "error", f"pyproject.toml is not valid TOML: {exc}", path="pyproject.toml", standard="PEP 518"))
         return {}, findings
     return parsed, findings
 

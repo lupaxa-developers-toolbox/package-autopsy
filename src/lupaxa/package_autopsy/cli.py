@@ -20,24 +20,10 @@ from lupaxa.package_autopsy.binaries import inspect_binaries
 from lupaxa.package_autopsy.colour import colour_enabled, make_console
 from lupaxa.package_autopsy.compatibility import analyse_compatibility
 from lupaxa.package_autopsy.config import Limits, Settings, format_size, load_settings, parse_size
-from lupaxa.package_autopsy.contents import (
-    filtered_members,
-    member_as_dict,
-    size_report,
-    sort_members,
-    tree_lines,
-)
-from lupaxa.package_autopsy.dependencies import (
-    MarkerContext,
-    analyse_dependencies,
-    dependencies_payload,
-)
+from lupaxa.package_autopsy.contents import filtered_members, member_as_dict, size_report, sort_members, tree_lines
+from lupaxa.package_autopsy.dependencies import MarkerContext, analyse_dependencies, dependencies_payload
 from lupaxa.package_autopsy.diff import compare_distributions, consistency_report
-from lupaxa.package_autopsy.entrypoints import (
-    bundled_scripts,
-    parse_entry_points,
-    validate_entry_points,
-)
+from lupaxa.package_autopsy.entrypoints import bundled_scripts, parse_entry_points, validate_entry_points
 from lupaxa.package_autopsy.errors import (
     EXIT_GENERAL,
     EXIT_INCOMPLETE,
@@ -66,16 +52,7 @@ from lupaxa.package_autopsy.models import Finding
 from lupaxa.package_autopsy.modules import discover_modules, module_tree
 from lupaxa.package_autopsy.pipeline import full_report, inspect_payload
 from lupaxa.package_autopsy.policy import check_policy
-from lupaxa.package_autopsy.reports import (
-    dumps_json,
-    dumps_jsonl,
-    render_csv,
-    render_findings,
-    render_html,
-    render_inspect,
-    render_markdown,
-    wrap_json,
-)
+from lupaxa.package_autopsy.reports import dumps_json, dumps_jsonl, render_csv, render_findings, render_html, render_inspect, render_markdown, wrap_json
 from lupaxa.package_autopsy.safety import safe_display
 from lupaxa.package_autopsy.validate import validate_distribution
 from lupaxa.package_autopsy.verify import verify_distribution
@@ -138,13 +115,7 @@ def _add_runtime_options(parser: argparse.ArgumentParser, *, suppress: bool = Fa
     flag_default: object = argparse.SUPPRESS if suppress else False
     include_default: object = argparse.SUPPRESS if suppress else []
     parser.add_argument("--config", type=Path, default=default, help="TOML configuration file.")
-    parser.add_argument(
-        "--no-colour",
-        "--no-color",
-        action="store_true",
-        default=flag_default,
-        help="Disable ANSI colour.",
-    )
+    parser.add_argument("--no-colour", "--no-color", action="store_true", default=flag_default, help="Disable ANSI colour.")
     parser.add_argument("--verbose", action="store_true", default=flag_default)
     parser.add_argument("--quiet", action="store_true", default=flag_default)
     parser.add_argument("--json", action="store_true", default=flag_default, help="Shortcut for --format json.")
@@ -166,12 +137,7 @@ def _add_runtime_options(parser: argparse.ArgumentParser, *, suppress: bool = Fa
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = AutopsyParser(
-        prog="package-autopsy",
-        description=(
-            "Inspect, validate, compare, and audit Python wheels and source distributions without installing them."
-        ),
-    )
+    parser = AutopsyParser(prog="package-autopsy", description=("Inspect, validate, compare, and audit Python wheels and source distributions without installing them."))
     parser.add_argument("--version", action="store_true", help="Show version information and exit.")
     _add_runtime_options(parser)
     common = AutopsyParser(add_help=False)
@@ -329,25 +295,13 @@ def _apply_cli_limits(settings: Settings, args: argparse.Namespace) -> Settings:
 
 def _dispatch(args: argparse.Namespace, settings: Settings) -> int:
     if args.command == "formats":
-        return _emit(
-            args,
-            settings,
-            _formats_payload(),
-            "Supported formats:\n  wheel (.whl)\n  sdist (.tar.gz, .zip)\n",
-        )
+        return _emit(args, settings, _formats_payload(), "Supported formats:\n  wheel (.whl)\n  sdist (.tar.gz, .zip)\n")
     fmt = _format_name(args, settings)
     if args.command == "compare":
         left = _load_one(Path(args.left), settings.limits)
         right = _load_one(Path(args.right), settings.limits)
         try:
-            payload, findings = compare_distributions(
-                left,
-                right,
-                context=args.context,
-                ignore_whitespace=args.ignore_whitespace,
-                include=args.include or None,
-                exclude=args.exclude or None,
-            )
+            payload, findings = compare_distributions(left, right, context=args.context, ignore_whitespace=args.ignore_whitespace, include=args.include or None, exclude=args.exclude or None)
             text = _compare_text(payload)
             code = _fail_on(findings, args.fail_on)
             return _emit(args, settings, wrap_json(payload, findings=findings), text, code=code)
@@ -384,22 +338,13 @@ def _dispatch(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def _run_one(args: argparse.Namespace, settings: Settings, dist: Distribution) -> int:
-    context = MarkerContext(
-        python_version=args.python_version,
-        platform=args.platform,
-        implementation=args.implementation,
-    )
+    context = MarkerContext(python_version=args.python_version, platform=args.platform, implementation=args.implementation)
     command = args.command
     if command == "inspect":
         payload, findings = inspect_payload(dist, settings, context=context)
         return _emit(args, settings, payload, render_inspect(payload), findings=findings)
     if command == "contents":
-        members = filtered_members(
-            dist,
-            include=args.include or None,
-            exclude=args.exclude or None,
-            regex=getattr(args, "regex", None),
-        )
+        members = filtered_members(dist, include=args.include or None, exclude=args.exclude or None, regex=getattr(args, "regex", None))
         members = sort_members(members, getattr(args, "sort", "name"))
         files = [member for member in members if not member.is_dir]
         payload = {
@@ -407,18 +352,13 @@ def _run_one(args: argparse.Namespace, settings: Settings, dist: Distribution) -
             "files": [member_as_dict(item) for item in files],
             "sizes": size_report(dist, members),
         }
-        if getattr(args, "tree", False):
-            text = "\n".join(tree_lines(members)) + "\n"
-        else:
-            text = "\n".join(f"{item.size:10d}  {item.category:16s}  {item.name}" for item in files) + "\n"
+        text = "\n".join(tree_lines(members)) + "\n" if getattr(args, "tree", False) else "\n".join(f"{item.size:10d}  {item.category:16s}  {item.name}" for item in files) + "\n"
         return _emit(args, settings, payload, text)
     if command == "modules":
         points, _ = parse_entry_points(dist)
         modules = discover_modules(dist, points)
         payload = {"schema_version": "1.0", "modules": [item.as_dict() for item in modules]}
-        text = "\n".join(
-            module_tree(modules) if getattr(args, "tree", False) else (item.import_path for item in modules)
-        )
+        text = "\n".join(module_tree(modules) if getattr(args, "tree", False) else (item.import_path for item in modules))
         return _emit(args, settings, payload, text + "\n")
     if command == "commands":
         points, findings = parse_entry_points(dist)
@@ -435,19 +375,10 @@ def _run_one(args: argparse.Namespace, settings: Settings, dist: Distribution) -
     if command == "dependencies":
         deps, findings = analyse_dependencies(dist, extras=getattr(args, "extras", ""), context=context)
         payload = wrap_json(dependencies_payload(deps), findings=findings)
-        lines = [
-            f"{item.kind}: {item.name} {item.specifier}".strip() + (f" ; {item.marker}" if item.marker else "")
-            for item in deps
-        ] or ["(none)"]
+        lines = [f"{item.kind}: {item.name} {item.specifier}".strip() + (f" ; {item.marker}" if item.marker else "") for item in deps] or ["(none)"]
         return _emit(args, settings, payload, "\n".join(lines) + "\n", findings=findings)
     if command == "compatibility":
-        payload, findings = analyse_compatibility(
-            dist,
-            python_version=args.python_version,
-            platform=args.platform,
-            implementation=args.implementation,
-            abi=args.abi,
-        )
+        payload, findings = analyse_compatibility(dist, python_version=args.python_version, platform=args.platform, implementation=args.implementation, abi=args.abi)
         text = _compat_text(payload)
         return _emit(args, settings, wrap_json(payload, findings=findings), text, findings=findings)
     if command == "metadata":
@@ -473,31 +404,16 @@ def _run_one(args: argparse.Namespace, settings: Settings, dist: Distribution) -
         else:
             lines.append("  (none)")
         lines.append(str(payload.get("note")))
-        return _emit(
-            args,
-            settings,
-            wrap_json(payload, findings=findings),
-            "\n".join(lines) + "\n",
-            findings=findings,
-        )
+        return _emit(args, settings, wrap_json(payload, findings=findings), "\n".join(lines) + "\n", findings=findings)
     if command == "binaries":
         binaries, findings = inspect_binaries(dist, settings.limits)
         payload = {"schema_version": "1.0", "binaries": [item.as_dict() for item in binaries]}
-        lines = [
-            f"{item.path}: {item.format} {item.architecture or ''} ({item.library_type})" for item in binaries
-        ] or ["(none)"]
+        lines = [f"{item.path}: {item.format} {item.architecture or ''} ({item.library_type})" for item in binaries] or ["(none)"]
         return _emit(args, settings, payload, "\n".join(lines) + "\n", findings=findings)
     if command == "validate":
         payload, findings = validate_distribution(dist, strict=args.strict)
         code = EXIT_INVALID if payload.get("status") == "failed" else EXIT_OK
-        return _emit(
-            args,
-            settings,
-            wrap_json(payload, findings=findings),
-            render_findings(_filter_findings(findings, args), verbose=args.verbose),
-            code=code,
-            findings=findings,
-        )
+        return _emit(args, settings, wrap_json(payload, findings=findings), render_findings(_filter_findings(findings, args), verbose=args.verbose), code=code, findings=findings)
     if command == "verify":
         payload, findings = verify_distribution(dist)
         status = payload.get("status")
@@ -509,23 +425,10 @@ def _run_one(args: argparse.Namespace, settings: Settings, dist: Distribution) -
         elif status == "unsupported":
             code = EXIT_UNSUPPORTED
         text = f"Verification: {status}\n" + render_findings(findings, verbose=args.verbose)
-        return _emit(
-            args,
-            settings,
-            wrap_json(payload, findings=findings),
-            text,
-            code=code,
-            findings=findings,
-        )
+        return _emit(args, settings, wrap_json(payload, findings=findings), text, code=code, findings=findings)
     if command == "audit":
         payload, findings = audit_distribution(dist, settings, strict=args.strict)
-        return _emit(
-            args,
-            settings,
-            wrap_json(payload, findings=findings),
-            render_findings(_filter_findings(findings, args), verbose=args.verbose),
-            findings=findings,
-        )
+        return _emit(args, settings, wrap_json(payload, findings=findings), render_findings(_filter_findings(findings, args), verbose=args.verbose), findings=findings)
     if command == "graph":
         graph = dependency_graph([dist], context=context)
         fmt = _format_name(args, settings)
@@ -556,14 +459,7 @@ def _run_one(args: argparse.Namespace, settings: Settings, dist: Distribution) -
         elif status == "incomplete":
             code = EXIT_INCOMPLETE
         text = f"Policy: {status}\n" + render_findings(_filter_findings(findings, args), verbose=args.verbose)
-        return _emit(
-            args,
-            settings,
-            wrap_json(payload, findings=findings),
-            text,
-            code=code,
-            findings=findings,
-        )
+        return _emit(args, settings, wrap_json(payload, findings=findings), text, code=code, findings=findings)
     raise UsageError(f"unknown command {command}")
 
 
@@ -595,11 +491,7 @@ def _batch(args: argparse.Namespace, settings: Settings, paths: list[Path]) -> i
         if item.get("error") or (item.get("validation") or {}).get("status") == "failed":
             failures += 1
     fmt = _format_name(args, settings)
-    text = (
-        dumps_jsonl(results)
-        if fmt in {"jsonl", "json-lines", "json"}
-        else dumps_json({"schema_version": "1.0", "results": results})
-    )
+    text = dumps_jsonl(results) if fmt in {"jsonl", "json-lines", "json"} else dumps_json({"schema_version": "1.0", "results": results})
     if fmt == "text":
         lines = []
         for item in results:
@@ -624,9 +516,7 @@ def _resolve_inputs(values: Sequence[str], *, recursive: bool) -> list[Path]:
             if candidate.is_dir():
                 pattern = "**/*" if recursive else "*"
                 for child in sorted(candidate.glob(pattern)):
-                    if child.is_file() and (
-                        child.suffix.lower() in {".whl", ".zip", ".gz", ".tgz"} or str(child).endswith(".tar.gz")
-                    ):
+                    if child.is_file() and (child.suffix.lower() in {".whl", ".zip", ".gz", ".tgz"} or str(child).endswith(".tar.gz")):
                         found.append(child)
             elif candidate.is_file():
                 found.append(candidate)
@@ -644,15 +534,7 @@ def _format_name(args: argparse.Namespace, settings: Settings) -> str:
     return settings.default_format.lower()
 
 
-def _emit(
-    args: argparse.Namespace,
-    settings: Settings,
-    payload: dict[str, Any],
-    text: str,
-    *,
-    code: int = EXIT_OK,
-    findings: list[Finding] | None = None,
-) -> int:
+def _emit(args: argparse.Namespace, settings: Settings, payload: dict[str, Any], text: str, *, code: int = EXIT_OK, findings: list[Finding] | None = None) -> int:
     fmt = _format_name(args, settings)
     if fmt in {"json", "jsonl", "json-lines"}:
         body = dumps_jsonl([payload]) if fmt in {"jsonl", "json-lines"} else dumps_json(payload)
@@ -673,10 +555,7 @@ def _emit(
         if not args.quiet:
             print(f"wrote {args.output}", file=sys.stderr)
         return code
-    console = make_console(
-        no_colour=not colour_enabled(no_colour=args.no_colour or not settings.colour),
-        quiet=args.quiet,
-    )
+    console = make_console(no_colour=not colour_enabled(no_colour=args.no_colour or not settings.colour), quiet=args.quiet)
     if args.quiet and fmt == "text" and code == EXIT_OK:
         return code
     if fmt == "text":

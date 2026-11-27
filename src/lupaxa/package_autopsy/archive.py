@@ -136,16 +136,7 @@ def _open_zip(path: Path, size: int, limits: Limits, magic: str) -> SafeArchive:
     except zipfile.BadZipFile as exc:
         raise InvalidDistributionError(f"malformed ZIP archive: {exc}") from exc
     if magic != "zip":
-        findings.append(
-            Finding(
-                "ARCHIVE-MISLEADING-EXTENSION",
-                "format",
-                "warning",
-                "Filename extension does not match the ZIP signature.",
-                path=path.name,
-                confidence="certain",
-            )
-        )
+        findings.append(Finding("ARCHIVE-MISLEADING-EXTENSION", "format", "warning", "Filename extension does not match the ZIP signature.", path=path.name, confidence="certain"))
     infos = zf.infolist()
     if len(infos) > limits.max_members:
         zf.close()
@@ -168,40 +159,17 @@ def _open_zip(path: Path, size: int, limits: Limits, magic: str) -> SafeArchive:
             )
             continue
         if name in seen:
-            findings.append(
-                Finding(
-                    "ARCHIVE-DUPLICATE-PATH",
-                    "structure",
-                    "error",
-                    "Duplicate archive member path.",
-                    path=name,
-                )
-            )
+            findings.append(Finding("ARCHIVE-DUPLICATE-PATH", "structure", "error", "Duplicate archive member path.", path=name))
         seen.add(name)
         is_dir = info.is_dir() or name.endswith("/")
         if info.file_size > limits.max_member_size and not is_dir:
             zf.close()
             raise ResourceLimitError(f"member {name} is {info.file_size} bytes; exceeds member limit")
         members.append(
-            ArchiveMember(
-                name=name.rstrip("/"),
-                size=0 if is_dir else info.file_size,
-                compressed_size=info.compress_size,
-                is_dir=is_dir,
-                crc=info.CRC,
-                mode=(info.external_attr >> 16) & 0xFFFF,
-            )
+            ArchiveMember(name=name.rstrip("/"), size=0 if is_dir else info.file_size, compressed_size=info.compress_size, is_dir=is_dir, crc=info.CRC, mode=(info.external_attr >> 16) & 0xFFFF)
         )
     members.sort(key=lambda item: item.name)
-    return SafeArchive(
-        path=path,
-        kind="zip",
-        size=size,
-        members=members,
-        findings=findings,
-        _zip=zf,
-        _limits=limits,
-    )
+    return SafeArchive(path=path, kind="zip", size=size, members=members, findings=findings, _zip=zf, _limits=limits)
 
 
 def _open_tar(path: Path, size: int, limits: Limits, magic: str) -> SafeArchive:
@@ -225,36 +193,13 @@ def _open_tar(path: Path, size: int, limits: Limits, magic: str) -> SafeArchive:
             name = normalise_member_name(info.name)
             if not member_is_safe(info.name):
                 findings.append(
-                    Finding(
-                        "ARCHIVE-UNSAFE-PATH",
-                        "security",
-                        "error",
-                        "Archive member path is absolute or contains parent-directory segments.",
-                        path=info.name,
-                        standard="archive safety",
-                    )
+                    Finding("ARCHIVE-UNSAFE-PATH", "security", "error", "Archive member path is absolute or contains parent-directory segments.", path=info.name, standard="archive safety")
                 )
                 continue
             if info.issym() or info.islnk():
-                findings.append(
-                    Finding(
-                        "ARCHIVE-SYMLINK",
-                        "security",
-                        "warning",
-                        "Archive contains a symbolic or hard link; the link is not followed.",
-                        path=name,
-                    )
-                )
+                findings.append(Finding("ARCHIVE-SYMLINK", "security", "warning", "Archive contains a symbolic or hard link; the link is not followed.", path=name))
             if name in seen:
-                findings.append(
-                    Finding(
-                        "ARCHIVE-DUPLICATE-PATH",
-                        "structure",
-                        "error",
-                        "Duplicate archive member path.",
-                        path=name,
-                    )
-                )
+                findings.append(Finding("ARCHIVE-DUPLICATE-PATH", "structure", "error", "Duplicate archive member path.", path=name))
             seen.add(name)
             file_size = int(info.size or 0)
             if file_size > limits.max_member_size and info.isfile():
@@ -275,15 +220,7 @@ def _open_tar(path: Path, size: int, limits: Limits, magic: str) -> SafeArchive:
         tf.close()
         raise InvalidDistributionError(f"malformed TAR archive: {exc}") from exc
     members.sort(key=lambda item: item.name)
-    return SafeArchive(
-        path=path,
-        kind="tar",
-        size=size,
-        members=members,
-        findings=findings,
-        _tar=tf,
-        _limits=limits,
-    )
+    return SafeArchive(path=path, kind="tar", size=size, members=members, findings=findings, _tar=tf, _limits=limits)
 
 
 def truncated_zip(path: Path) -> bool:

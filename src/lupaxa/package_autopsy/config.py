@@ -16,10 +16,7 @@ except ImportError:  # pragma: no cover
     import tomli as tomllib  # type: ignore[no-redef]
 
 
-_SIZE_RE = re.compile(
-    r"^\s*(\d+(?:\.\d+)?)\s*(B|KB|MB|GB|TB|KIB|MIB|GIB|TIB)?\s*$",
-    re.IGNORECASE,
-)
+_SIZE_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(B|KB|MB|GB|TB|KIB|MIB|GIB|TIB)?\s*$", re.IGNORECASE)
 _SIZE_UNITS = {
     "B": 1,
     "KB": 1000,
@@ -85,9 +82,7 @@ class Limits:
 
     def check_archive_size(self, size: int) -> None:
         if size > self.max_archive_size:
-            raise ResourceLimitError(
-                f"archive size {format_size(size)} exceeds limit {format_size(self.max_archive_size)}"
-            )
+            raise ResourceLimitError(f"archive size {format_size(size)} exceeds limit {format_size(self.max_archive_size)}")
 
 
 @dataclass
@@ -128,10 +123,7 @@ def _load_toml(path: Path) -> dict[str, Any]:
 
 def _user_config_path() -> Path | None:
     xdg = os.environ.get("XDG_CONFIG_HOME")
-    if xdg:
-        candidate = Path(xdg) / "package-autopsy" / "package-autopsy.toml"
-    else:
-        candidate = Path.home() / ".config" / "package-autopsy" / "package-autopsy.toml"
+    candidate = Path(xdg) / "package-autopsy" / "package-autopsy.toml" if xdg else Path.home() / ".config" / "package-autopsy" / "package-autopsy.toml"
     return candidate if candidate.is_file() else None
 
 
@@ -202,11 +194,7 @@ def _apply_table(settings: Settings, data: dict[str, Any], *, strict: bool) -> S
     )
 
 
-def load_settings(
-    *,
-    config_path: Path | None = None,
-    strict: bool = False,
-) -> Settings:
+def load_settings(*, config_path: Path | None = None, strict: bool = False) -> Settings:
     settings = Settings()
     user = _user_config_path()
     if user is not None:

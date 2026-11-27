@@ -11,11 +11,7 @@ from packaging.version import InvalidVersion, Version
 
 from lupaxa.package_autopsy.archive import SafeArchive, open_archive, sniff_magic
 from lupaxa.package_autopsy.config import Limits
-from lupaxa.package_autopsy.errors import (
-    InvalidDistributionError,
-    ResourceLimitError,
-    UnsupportedError,
-)
+from lupaxa.package_autopsy.errors import InvalidDistributionError, ResourceLimitError, UnsupportedError
 from lupaxa.package_autopsy.metadata import (
     build_backend_from_pyproject,
     dist_info_file,
@@ -109,109 +105,46 @@ def load_distribution(path: Path, limits: Limits | None = None) -> Distribution:
     magic = sniff_magic(resolved)
     fmt, misleading, extra = _detect_format(filename, magic, archive)
     findings = list(archive.findings) + extra
-    dist = Distribution(
-        path=resolved,
-        filename=filename,
-        format=fmt,
-        archive_size=archive.size,
-        archive=archive,
-        findings=findings,
-        misleading_extension=misleading,
-    )
+    dist = Distribution(path=resolved, filename=filename, format=fmt, archive_size=archive.size, archive=archive, findings=findings, misleading_extension=misleading)
     if fmt == "wheel":
         _load_wheel(dist, limits)
     elif fmt == "sdist":
         _load_sdist(dist, limits)
     elif fmt == "ordinary_archive":
-        dist.findings.append(
-            Finding(
-                "FORMAT-NOT-DISTRIBUTION",
-                "format",
-                "informational",
-                "Archive is readable but is not a Python wheel or source distribution.",
-                path=filename,
-            )
-        )
+        dist.findings.append(Finding("FORMAT-NOT-DISTRIBUTION", "format", "informational", "Archive is readable but is not a Python wheel or source distribution.", path=filename))
     elif fmt == "malformed":
-        dist.findings.append(
-            Finding(
-                "FORMAT-MALFORMED",
-                "format",
-                "error",
-                "Archive looks like a Python distribution but is structurally malformed.",
-                path=filename,
-            )
-        )
+        dist.findings.append(Finding("FORMAT-MALFORMED", "format", "error", "Archive looks like a Python distribution but is structurally malformed.", path=filename))
     return dist
 
 
-def _detect_format(
-    filename: str,
-    magic: str,
-    archive: SafeArchive,
-) -> tuple[FormatKind, bool, list[Finding]]:
+def _detect_format(filename: str, magic: str, archive: SafeArchive) -> tuple[FormatKind, bool, list[Finding]]:
     findings: list[Finding] = []
     lower = filename.lower()
     names = archive.names()
     has_dist_info = any(".dist-info/" in f"{name}/" or name.endswith(".dist-info") for name in names)
     has_pkg_info = any(name.endswith("PKG-INFO") for name in names)
     has_pyproject = any(name.endswith("pyproject.toml") for name in names)
-    looks_wheel = has_dist_info and any(
-        name.endswith(".dist-info/METADATA") or name.endswith(".dist-info/WHEEL") for name in names
-    )
+    looks_wheel = has_dist_info and any(name.endswith(".dist-info/METADATA") or name.endswith(".dist-info/WHEEL") for name in names)
     looks_sdist = has_pkg_info or has_pyproject
     misleading = False
 
     if lower.endswith(".whl"):
         if magic != "zip":
-            findings.append(
-                Finding(
-                    "FORMAT-MISLEADING-EXTENSION",
-                    "format",
-                    "error",
-                    "File uses a .whl extension but is not a ZIP archive.",
-                    path=filename,
-                )
-            )
+            findings.append(Finding("FORMAT-MISLEADING-EXTENSION", "format", "error", "File uses a .whl extension but is not a ZIP archive.", path=filename))
             return "malformed", True, findings
         if looks_wheel:
             return "wheel", False, findings
-        findings.append(
-            Finding(
-                "FORMAT-WHEEL-STRUCTURE",
-                "format",
-                "error",
-                "ZIP file uses a .whl extension but lacks wheel metadata.",
-                path=filename,
-                standard="PEP 427",
-            )
-        )
+        findings.append(Finding("FORMAT-WHEEL-STRUCTURE", "format", "error", "ZIP file uses a .whl extension but lacks wheel metadata.", path=filename, standard="PEP 427"))
         return "malformed", False, findings
 
     if lower.endswith((".tar.gz", ".tgz", ".zip", ".tar")):
         expected_magic = "zip" if lower.endswith(".zip") else magic
         if lower.endswith(".zip") and magic != "zip":
             misleading = True
-            findings.append(
-                Finding(
-                    "FORMAT-MISLEADING-EXTENSION",
-                    "format",
-                    "warning",
-                    "File uses a .zip extension but is not a ZIP archive.",
-                    path=filename,
-                )
-            )
+            findings.append(Finding("FORMAT-MISLEADING-EXTENSION", "format", "warning", "File uses a .zip extension but is not a ZIP archive.", path=filename))
         if lower.endswith((".tar.gz", ".tgz")) and magic != "gzip":
             misleading = True
-            findings.append(
-                Finding(
-                    "FORMAT-MISLEADING-EXTENSION",
-                    "format",
-                    "warning",
-                    "File uses a gzip tarball extension but the signature is not gzip.",
-                    path=filename,
-                )
-            )
+            findings.append(Finding("FORMAT-MISLEADING-EXTENSION", "format", "warning", "File uses a gzip tarball extension but the signature is not gzip.", path=filename))
         if looks_sdist or looks_wheel:
             if looks_wheel and expected_magic == "zip" and not looks_sdist:
                 return "wheel", misleading, findings
@@ -221,26 +154,10 @@ def _detect_format(
         return "unsupported", misleading, findings
 
     if looks_wheel:
-        findings.append(
-            Finding(
-                "FORMAT-MISLEADING-EXTENSION",
-                "format",
-                "warning",
-                "Archive contains wheel metadata but does not use a .whl filename.",
-                path=filename,
-            )
-        )
+        findings.append(Finding("FORMAT-MISLEADING-EXTENSION", "format", "warning", "Archive contains wheel metadata but does not use a .whl filename.", path=filename))
         return "wheel", True, findings
     if looks_sdist:
-        findings.append(
-            Finding(
-                "FORMAT-MISLEADING-EXTENSION",
-                "format",
-                "warning",
-                "Archive contains source-distribution metadata but not a standard sdist name.",
-                path=filename,
-            )
-        )
+        findings.append(Finding("FORMAT-MISLEADING-EXTENSION", "format", "warning", "Archive contains source-distribution metadata but not a standard sdist name.", path=filename))
         return "sdist", True, findings
     if magic in {"zip", "gzip", "bzip2", "tar"}:
         return "ordinary_archive", False, findings
@@ -253,15 +170,7 @@ def _load_wheel(dist: Distribution, limits: Limits) -> None:
     dist.wheel_name = parsed
     dist.dist_info = find_dist_info(dist.archive)
     if dist.dist_info is None:
-        dist.findings.append(
-            Finding(
-                "WHEEL-DIST-INFO-MISSING",
-                "wheel",
-                "error",
-                "Wheel has no .dist-info directory.",
-                standard="PEP 427",
-            )
-        )
+        dist.findings.append(Finding("WHEEL-DIST-INFO-MISSING", "wheel", "error", "Wheel has no .dist-info directory.", standard="PEP 427"))
         return
     meta_name = dist_info_file(dist.archive, "METADATA")
     if meta_name:
@@ -270,55 +179,19 @@ def _load_wheel(dist: Distribution, limits: Limits) -> None:
         dist.findings.extend(extra)
         dist.findings.extend(validate_identity(meta))
     else:
-        dist.findings.append(
-            Finding(
-                "WHEEL-METADATA-MISSING",
-                "wheel",
-                "error",
-                "Wheel is missing METADATA.",
-                path=f"{dist.dist_info}/METADATA",
-                standard="PEP 427",
-            )
-        )
+        dist.findings.append(Finding("WHEEL-METADATA-MISSING", "wheel", "error", "Wheel is missing METADATA.", path=f"{dist.dist_info}/METADATA", standard="PEP 427"))
     wheel_name = dist_info_file(dist.archive, "WHEEL")
     if wheel_name:
         dist.wheel_file = _rfc822_headers(dist.read(wheel_name, limit=limits.max_scan_size))
     else:
-        dist.findings.append(
-            Finding(
-                "WHEEL-WHEEL-FILE-MISSING",
-                "wheel",
-                "error",
-                "Wheel is missing the WHEEL file.",
-                path=f"{dist.dist_info}/WHEEL",
-                standard="PEP 427",
-            )
-        )
+        dist.findings.append(Finding("WHEEL-WHEEL-FILE-MISSING", "wheel", "error", "Wheel is missing the WHEEL file.", path=f"{dist.dist_info}/WHEEL", standard="PEP 427"))
     if dist_info_file(dist.archive, "RECORD") is None:
-        dist.findings.append(
-            Finding(
-                "WHEEL-RECORD-MISSING",
-                "wheel",
-                "error",
-                "Wheel is missing RECORD.",
-                path=f"{dist.dist_info}/RECORD",
-                standard="PEP 376",
-            )
-        )
+        dist.findings.append(Finding("WHEEL-RECORD-MISSING", "wheel", "error", "Wheel is missing RECORD.", path=f"{dist.dist_info}/RECORD", standard="PEP 376"))
     top = dist_info_file(dist.archive, "top_level.txt")
     if top:
         text = dist.read(top, limit=limits.max_scan_size).decode("utf-8", errors="replace")
         dist.top_level = [line.strip() for line in text.splitlines() if line.strip()]
-        dist.findings.append(
-            Finding(
-                "WHEEL-TOP-LEVEL-PRESENT",
-                "modules",
-                "informational",
-                "top_level.txt is present but is not an authoritative module inventory.",
-                path=top,
-                confidence="heuristic",
-            )
-        )
+        dist.findings.append(Finding("WHEEL-TOP-LEVEL-PRESENT", "modules", "informational", "top_level.txt is present but is not an authoritative module inventory.", path=top, confidence="heuristic"))
     if parsed and dist.metadata:
         _check_name_version(dist, parsed.distribution, parsed.version)
 
@@ -345,8 +218,7 @@ def _load_sdist(dist: Distribution, limits: Limits) -> None:
                     "SDIST-DYNAMIC-METADATA",
                     "metadata",
                     "informational",
-                    "Source distribution declares dynamic metadata that cannot be materialised "
-                    "without executing a build backend.",
+                    "Source distribution declares dynamic metadata that cannot be materialised without executing a build backend.",
                     field="dynamic",
                     standard="PEP 621",
                     confidence="incomplete",
@@ -371,16 +243,7 @@ def _load_sdist(dist: Distribution, limits: Limits) -> None:
             )
             dist.findings.extend(validate_identity(dist.metadata))
     if dist.metadata is None:
-        dist.findings.append(
-            Finding(
-                "SDIST-METADATA-MISSING",
-                "sdist",
-                "warning",
-                "No PKG-INFO or static pyproject project table was found.",
-                standard="PEP 643",
-                confidence="incomplete",
-            )
-        )
+        dist.findings.append(Finding("SDIST-METADATA-MISSING", "sdist", "warning", "No PKG-INFO or static pyproject project table was found.", standard="PEP 643", confidence="incomplete"))
     if parsed and dist.metadata:
         _check_name_version(dist, parsed[0], parsed[1])
     system = dist.pyproject.get("build-system") if dist.pyproject else None
@@ -411,28 +274,14 @@ def _check_name_version(dist: Distribution, filename_name: str, filename_version
         file_name = _safe_canonical_name(str(filename_name).replace("_", "-"))
         if meta_name is not None and file_name is not None and meta_name != file_name:
             dist.findings.append(
-                Finding(
-                    "IDENTITY-NAME-MISMATCH",
-                    "metadata",
-                    "error",
-                    f"Filename name {filename_name!r} does not match metadata name {meta.name!r}.",
-                    field="Name",
-                    standard="PEP 427 / PEP 625",
-                )
+                Finding("IDENTITY-NAME-MISMATCH", "metadata", "error", f"Filename name {filename_name!r} does not match metadata name {meta.name!r}.", field="Name", standard="PEP 427 / PEP 625")
             )
     if meta.version:
         meta_version = _safe_version(meta.version)
         file_version = _safe_version(str(filename_version))
         if meta_version is not None and file_version is not None and meta_version != file_version:
             dist.findings.append(
-                Finding(
-                    "IDENTITY-VERSION-MISMATCH",
-                    "metadata",
-                    "error",
-                    f"Filename version {filename_version} does not match metadata version {meta.version}.",
-                    field="Version",
-                    standard="PEP 440",
-                )
+                Finding("IDENTITY-VERSION-MISMATCH", "metadata", "error", f"Filename version {filename_version} does not match metadata version {meta.version}.", field="Version", standard="PEP 440")
             )
 
 

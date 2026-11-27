@@ -29,14 +29,7 @@ TEXT_SUFFIXES = {
 
 
 def compare_distributions(
-    left: Distribution,
-    right: Distribution,
-    *,
-    context: int = 3,
-    ignore_whitespace: bool = False,
-    include: list[str] | None = None,
-    exclude: list[str] | None = None,
-    max_file_size: int | None = None,
+    left: Distribution, right: Distribution, *, context: int = 3, ignore_whitespace: bool = False, include: list[str] | None = None, exclude: list[str] | None = None, max_file_size: int | None = None
 ) -> tuple[dict[str, Any], list[Finding]]:
     findings: list[Finding] = []
     left_meta = left.metadata
@@ -46,16 +39,10 @@ def compare_distributions(
         "to": right_meta.version if right_meta else None,
         "kind": _change(left_meta.version if left_meta else None, right_meta.version if right_meta else None),
     }
-    modules = _named_change(
-        {item.import_path for item in discover_modules(left)},
-        {item.import_path for item in discover_modules(right)},
-    )
+    modules = _named_change({item.import_path for item in discover_modules(left)}, {item.import_path for item in discover_modules(right)})
     left_eps, _ = parse_entry_points(left)
     right_eps, _ = parse_entry_points(right)
-    entry_points = _named_change(
-        {f"{item.group}:{item.name}" for item in left_eps},
-        {f"{item.group}:{item.name}" for item in right_eps},
-    )
+    entry_points = _named_change({f"{item.group}:{item.name}" for item in left_eps}, {f"{item.group}:{item.name}" for item in right_eps})
     left_deps = set(left_meta.requires_dist if left_meta else [])
     right_deps = set(right_meta.requires_dist if right_meta else [])
     dependencies = _named_change(left_deps, right_deps)
@@ -75,10 +62,7 @@ def compare_distributions(
         )
     if entry_points["removed"]:
         breaking.append("removed entry points")
-    if _python_floor_raised(
-        left_meta.requires_python if left_meta else None,
-        right_meta.requires_python if right_meta else None,
-    ):
+    if _python_floor_raised(left_meta.requires_python if left_meta else None, right_meta.requires_python if right_meta else None):
         breaking.append("increased minimum Python version")
     payload = {
         "distribution": {
@@ -95,24 +79,14 @@ def compare_distributions(
         },
         "size": {"from": left.archive_size, "to": right.archive_size},
         "files": files,
-        "diffs": _text_diffs(
-            left,
-            right,
-            files.get("modified", []),
-            context=context,
-            ignore_whitespace=ignore_whitespace,
-            max_file_size=max_file_size,
-        ),
+        "diffs": _text_diffs(left, right, files.get("modified", []), context=context, ignore_whitespace=ignore_whitespace, max_file_size=max_file_size),
         "potential_compatibility_changes": breaking,
         "note": ("These observations come from archive inspection. They do not prove semantic API compatibility."),
     }
     return payload, findings
 
 
-def consistency_report(
-    sdist: Distribution,
-    wheels: list[Distribution],
-) -> tuple[dict[str, Any], list[Finding]]:
+def consistency_report(sdist: Distribution, wheels: list[Distribution]) -> tuple[dict[str, Any], list[Finding]]:
     findings: list[Finding] = []
     reports = []
     sdist_modules = {item.import_path for item in discover_modules(sdist) if "noninstall" not in item.kind}
@@ -177,10 +151,7 @@ def consistency_report(
     payload = {
         "sdist": sdist.filename,
         "wheels": reports,
-        "note": (
-            "Wheels and source distributions are different artefacts. Tests, docs, "
-            "and build files are often omitted from wheels on purpose."
-        ),
+        "note": ("Wheels and source distributions are different artefacts. Tests, docs, and build files are often omitted from wheels on purpose."),
     }
     return payload, findings
 
@@ -203,27 +174,13 @@ def _named_change(left: set[str], right: set[str]) -> dict[str, list[str]]:
     }
 
 
-def _file_changes(
-    left: Distribution,
-    right: Distribution,
-    *,
-    include: list[str] | None,
-    exclude: list[str] | None,
-) -> dict[str, Any]:
+def _file_changes(left: Distribution, right: Distribution, *, include: list[str] | None, exclude: list[str] | None) -> dict[str, Any]:
     from lupaxa.package_autopsy.contents import matches_filters
 
     annotate(left)
     annotate(right)
-    left_map = {
-        member.name: member
-        for member in left.archive.members
-        if not member.is_dir and matches_filters(member.name, include=include, exclude=exclude)
-    }
-    right_map = {
-        member.name: member
-        for member in right.archive.members
-        if not member.is_dir and matches_filters(member.name, include=include, exclude=exclude)
-    }
+    left_map = {member.name: member for member in left.archive.members if not member.is_dir and matches_filters(member.name, include=include, exclude=exclude)}
+    right_map = {member.name: member for member in right.archive.members if not member.is_dir and matches_filters(member.name, include=include, exclude=exclude)}
     added = sorted(set(right_map) - set(left_map))
     removed = sorted(set(left_map) - set(right_map))
     modified = []
@@ -246,15 +203,7 @@ def _hash(dist: Distribution, name: str) -> str:
     return hashlib.sha256(dist.read(name)).hexdigest()
 
 
-def _text_diffs(
-    left: Distribution,
-    right: Distribution,
-    names: Iterable[str],
-    *,
-    context: int,
-    ignore_whitespace: bool,
-    max_file_size: int | None,
-) -> list[dict[str, Any]]:
+def _text_diffs(left: Distribution, right: Distribution, names: Iterable[str], *, context: int, ignore_whitespace: bool, max_file_size: int | None) -> list[dict[str, Any]]:
     diffs: list[dict[str, Any]] = []
     for name in names:
         if not any(name.endswith(suffix) for suffix in TEXT_SUFFIXES):
@@ -274,16 +223,7 @@ def _text_diffs(
         if ignore_whitespace:
             left_lines = [line.rstrip() for line in left_lines]
             right_lines = [line.rstrip() for line in right_lines]
-        rendered = list(
-            difflib.unified_diff(
-                left_lines,
-                right_lines,
-                fromfile=f"a/{name}",
-                tofile=f"b/{name}",
-                n=context,
-                lineterm="",
-            )
-        )
+        rendered = list(difflib.unified_diff(left_lines, right_lines, fromfile=f"a/{name}", tofile=f"b/{name}", n=context, lineterm=""))
         diffs.append({"path": name, "kind": "text", "diff": "\n".join(rendered)})
     return diffs
 

@@ -74,13 +74,7 @@ def annotate(dist: Distribution) -> list[ArchiveMember]:
     return members
 
 
-def matches_filters(
-    name: str,
-    *,
-    include: list[str] | None,
-    exclude: list[str] | None,
-    regex: str | None = None,
-) -> bool:
+def matches_filters(name: str, *, include: list[str] | None, exclude: list[str] | None, regex: str | None = None) -> bool:
     path = normalise_member_name(name)
     if include and not any(fnmatch.fnmatch(path, pattern) for pattern in include):
         return False
@@ -89,19 +83,9 @@ def matches_filters(
     return not (regex and re.search(regex, path) is None)
 
 
-def filtered_members(
-    dist: Distribution,
-    *,
-    include: list[str] | None = None,
-    exclude: list[str] | None = None,
-    regex: str | None = None,
-) -> list[ArchiveMember]:
+def filtered_members(dist: Distribution, *, include: list[str] | None = None, exclude: list[str] | None = None, regex: str | None = None) -> list[ArchiveMember]:
     annotate(dist)
-    return [
-        member
-        for member in dist.archive.members
-        if matches_filters(member.name, include=include, exclude=exclude, regex=regex)
-    ]
+    return [member for member in dist.archive.members if matches_filters(member.name, include=include, exclude=exclude, regex=regex)]
 
 
 def sort_members(members: Iterable[ArchiveMember], sort: str) -> list[ArchiveMember]:

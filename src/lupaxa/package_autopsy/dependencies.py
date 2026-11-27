@@ -49,12 +49,7 @@ class MarkerContext:
         return env
 
 
-def analyse_dependencies(
-    dist: Distribution,
-    *,
-    extras: str | None = None,
-    context: MarkerContext | None = None,
-) -> tuple[list[Dependency], list[Finding]]:
+def analyse_dependencies(dist: Distribution, *, extras: str | None = None, context: MarkerContext | None = None) -> tuple[list[Dependency], list[Finding]]:
     findings: list[Finding] = []
     context = context or MarkerContext()
     selected = _selected_extras(dist, extras)
@@ -88,14 +83,7 @@ def analyse_dependencies(
     used_extras = {canonicalize_name(dep.extra_group) for dep in deps if dep.extra_group}
     for extra in sorted(declared_extras - used_extras):
         findings.append(
-            Finding(
-                "DEPENDENCY-UNUSED-EXTRA",
-                "dependencies",
-                "informational",
-                f"Extra {extra!r} is declared but no Requires-Dist references it.",
-                field="Provides-Extra",
-                confidence="heuristic",
-            )
+            Finding("DEPENDENCY-UNUSED-EXTRA", "dependencies", "informational", f"Extra {extra!r} is declared but no Requires-Dist references it.", field="Provides-Extra", confidence="heuristic")
         )
     return deps, findings
 
@@ -114,16 +102,7 @@ def _from_requirement(raw: str, *, kind: str) -> tuple[Dependency | None, list[F
     try:
         req = Requirement(raw)
     except InvalidRequirement as exc:
-        findings.append(
-            Finding(
-                "DEPENDENCY-INVALID",
-                "dependencies",
-                "error",
-                f"Invalid requirement {raw!r}: {exc}",
-                field="Requires-Dist",
-                standard="PEP 508",
-            )
-        )
+        findings.append(Finding("DEPENDENCY-INVALID", "dependencies", "error", f"Invalid requirement {raw!r}: {exc}", field="Requires-Dist", standard="PEP 508"))
         return None, findings
     extra_group = None
     marker_text = str(req.marker) if req.marker else None
@@ -132,16 +111,7 @@ def _from_requirement(raw: str, *, kind: str) -> tuple[Dependency | None, list[F
     issues: list[str] = []
     if req.url:
         issues.append("direct-url")
-        findings.append(
-            Finding(
-                "DEPENDENCY-DIRECT-URL",
-                "dependencies",
-                "informational",
-                f"{req.name} is a direct URL dependency.",
-                field="Requires-Dist",
-                standard="PEP 508",
-            )
-        )
+        findings.append(Finding("DEPENDENCY-DIRECT-URL", "dependencies", "informational", f"{req.name} is a direct URL dependency.", field="Requires-Dist", standard="PEP 508"))
     if str(req.specifier) in {"", "*"}:
         issues.append("unbounded")
     dep = Dependency(
@@ -186,10 +156,7 @@ def _applicable(dep: Dependency, context: MarkerContext) -> bool | None:
         return None
 
 
-def _duplicate_conflicts(
-    seen: dict[tuple[str, str | None, str | None], list[Dependency]],
-    context: MarkerContext,
-) -> list[Finding]:
+def _duplicate_conflicts(seen: dict[tuple[str, str | None, str | None], list[Dependency]], context: MarkerContext) -> list[Finding]:
     findings: list[Finding] = []
     by_name: dict[str, list[Dependency]] = {}
     for deps in seen.values():
@@ -198,16 +165,7 @@ def _duplicate_conflicts(
     for name, items in by_name.items():
         if len(items) < 2:
             continue
-        findings.append(
-            Finding(
-                "DEPENDENCY-DUPLICATE",
-                "dependencies",
-                "warning",
-                f"{name} is declared more than once.",
-                field="Requires-Dist",
-                confidence="heuristic",
-            )
-        )
+        findings.append(Finding("DEPENDENCY-DUPLICATE", "dependencies", "warning", f"{name} is declared more than once.", field="Requires-Dist", confidence="heuristic"))
         applicable = [item for item in items if item.applicable]
         specifiers = [item.specifier for item in applicable if item.specifier]
         if len(specifiers) >= 2:
@@ -216,16 +174,7 @@ def _duplicate_conflicts(
                 if not any(True for _ in [combined]):
                     pass
             except Exception:
-                findings.append(
-                    Finding(
-                        "DEPENDENCY-CONFLICT",
-                        "dependencies",
-                        "warning",
-                        f"{name} has specifier combinations that may conflict.",
-                        field="Requires-Dist",
-                        confidence="heuristic",
-                    )
-                )
+                findings.append(Finding("DEPENDENCY-CONFLICT", "dependencies", "warning", f"{name} has specifier combinations that may conflict.", field="Requires-Dist", confidence="heuristic"))
     return findings
 
 
@@ -239,8 +188,5 @@ def dependencies_payload(deps: list[Dependency]) -> dict[str, Any]:
     return {
         "dependencies": [item.as_dict() for item in deps],
         "groups": groups,
-        "note": (
-            "Only direct declared dependencies are shown. Transitive resolution "
-            "requires metadata for each dependency distribution."
-        ),
+        "note": ("Only direct declared dependencies are shown. Transitive resolution requires metadata for each dependency distribution."),
     }

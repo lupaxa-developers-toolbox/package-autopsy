@@ -23,9 +23,4 @@ def colour_enabled(*, no_colour: bool) -> bool:
 
 def make_console(*, no_colour: bool, quiet: bool = False) -> Console:
     colour = colour_enabled(no_colour=no_colour)
-    return Console(
-        no_color=not colour,
-        quiet=quiet,
-        highlight=False,
-        soft_wrap=True,
-    )
+    return Console(no_color=not colour, quiet=quiet, highlight=False, soft_wrap=True)
